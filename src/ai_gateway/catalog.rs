@@ -202,6 +202,7 @@ mod tests {
             "gpt-6.1-sol",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
+            "gpt-6.3-astra",
             "Opus-5.5",
             "custom-model",
             "codex-auto-review",
@@ -232,6 +233,7 @@ mod tests {
                 "gpt-6.1-sol",
                 "gpt-6.2-sol",
                 "gpt-6.2-astra",
+                "gpt-6.3-astra",
                 "Opus-5.5"
             ]
         );
@@ -543,6 +545,7 @@ mod tests {
     #[test]
     fn gpt_lite_models_use_current_official_capabilities() {
         for (slug, priority, context_window) in [
+            ("gpt-6.3-astra", 1, 272_000),
             ("gpt-6.2-sol", 1, 500_000),
             ("gpt-6.2-astra", 2, 272_000),
             ("gpt-6.1-sol", 1, 272_000),
@@ -616,6 +619,51 @@ mod tests {
     }
 
     #[test]
+    fn gpt_6_3_astra_preserves_official_capabilities_in_configured_response() {
+        let catalog_model = catalog_models()
+            .iter()
+            .find(|model| model_slug(model) == Some("gpt-6.3-astra"))
+            .expect("gpt-6.3-astra should exist");
+        let response = configured_models_response(&config(&["gpt-6.3-astra"]));
+        assert_eq!(response["models"].as_array().unwrap().len(), 1);
+        let model = &response["models"][0];
+
+        let mut expected = catalog_model.clone();
+        expected["priority"] = json!(0);
+        assert_eq!(model, &expected);
+        assert_eq!(model["display_name"], "GPT-6.3-Astra");
+        assert_eq!(model["default_reasoning_level"], "low");
+        let efforts = model["supported_reasoning_levels"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|level| level["effort"].as_str().unwrap())
+            .collect::<Vec<_>>();
+        assert_eq!(
+            efforts,
+            [
+                "low",
+                "medium",
+                "high",
+                "xhigh",
+                "max",
+                "ultra",
+                "persistent"
+            ]
+        );
+        assert_eq!(model["input_modalities"], json!(["text", "image", "audio"]));
+        assert_eq!(model["minimal_client_version"], "0.177.0");
+        assert_eq!(codex_compatibility_version(), "0.177.0");
+        assert_eq!(model["comp_hash"], "3000");
+        assert_eq!(model["prefer_websockets"], true);
+        assert_eq!(model["tool_mode"], "code_mode_only");
+        assert_eq!(model["apply_patch_tool_type"], "freeform");
+        assert_eq!(model["supports_search_tool"], true);
+        assert_eq!(model["web_search_tool_type"], "text_and_image");
+        assert!(model["model_messages"].is_object());
+    }
+
+    #[test]
     fn gpt_5_5_remains_visible_and_older_models_are_removed() {
         let gpt_5_5 = catalog_models()
             .iter()
@@ -652,6 +700,7 @@ mod tests {
             "gpt-6.1-sol",
             "gpt-6.2-sol",
             "gpt-6.2-astra",
+            "gpt-6.3-astra",
             "Opus-5.5",
             "Sonnet-5",
             "gpt-6-sol",
